@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A Super Calculator</title>
+<style>
+body { font-family: system-ui, sans-serif; background:#18181b; color:#e4e4e7; padding:16px; max-width:600px; margin:auto; }
+.header { display:flex; align-items:center; gap:12px; margin-bottom:20px; }
+.header h1 { font-size:26px; margin:0; }
+.tab { padding:10px 18px; background:#27251f; border:none; border-radius:9999px; color:#e4e4e7; font-weight:600; margin-right:8px; }
+.tab.active { background:#6366f1; color:white; }
+.display { background:#27251f; padding:20px; border-radius:20px; font-size:30px; text-align:right; margin-bottom:12px; }
+.btn { padding:16px; font-size:18px; font-weight:700; border:none; border-radius:14px; background:#27251f; color:#e4e4e7; }
+.section { background:#27251f; padding:16px; border-radius:18px; margin-bottom:14px; }
+textarea { width:100%; background:#18181b; border:1px solid #3f3e3a; color:#e4e4e7; padding:12px; border-radius:14px; font-size:16px; }
+.result { font-size:22px; font-weight:700; color:#4ade80; margin-top:10px; }
+.trick { background:#312e26; padding:12px; border-radius:12px; margin-bottom:8px; cursor:pointer; }
+.history { font-size:14px; }
+</style>
+</head>
+<body>
+<div class="header">
+<div style="width:48px;height:48px;background:#6366f1;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:26px;">🧮</div>
+<h1>A Super Calculator</h1>
+</div>
+
+<div>
+<button onclick="switchTab(0)" id="tab0" class="tab active">Standard</button>
+<button onclick="switchTab(1)" id="tab1" class="tab">Word Problems</button>
+</div>
+
+<!-- STANDARD MODE -->
+<div id="standard">
+<div class="display" id="display">0</div>
+
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">
+<button class="btn" onclick="clearAll()">AC</button>
+<button class="btn" onclick="toggleSign()">+/-</button>
+<button class="btn" onclick="percent()">%</button>
+<button class="btn" onclick="applyImmediate('sqrt')">√</button>
+
+<button class="btn" onclick="appendDigit('7')">7</button>
+<button class="btn" onclick="appendDigit('8')">8</button>
+<button class="btn" onclick="appendDigit('9')">9</button>
+<button class="btn" onclick="setOperator('/')">÷</button>
+
+<button class="btn" onclick="appendDigit('4')">4</button>
+<button class="btn" onclick="appendDigit('5')">5</button>
+<button class="btn" onclick="appendDigit('6')">6</button>
+<button class="btn" onclick="setOperator('*')">×</button>
+
+<button class="btn" onclick="appendDigit('1')">1</button>
+<button class="btn" onclick="appendDigit('2')">2</button>
+<button class="btn" onclick="appendDigit('3')">3</button>
+<button class="btn" onclick="setOperator('-')">−</button>
+
+<button class="btn" onclick="appendDigit('0')" style="grid-column: span 2;">0</button>
+<button class="btn" onclick="appendDecimal()">.</button>
+<button class="btn" onclick="setOperator('+')">+</button>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px;">
+<button class="btn" onclick="setOperator('**')">xʸ</button>
+<button class="btn" onclick="applyImmediate('square')">x²</button>
+<button class="btn" style="background:#6366f1;color:white;" onclick="calculateResult()">=</button>
+</div>
+</div>
+
+<!-- WORD PROBLEMS -->
+<div id="word" style="display:none;">
+<div class="section">
+<textarea id="wordInput" rows="3" placeholder="Type normal math or a trick question"></textarea>
+<button onclick="solveWordProblem()" style="margin-top:12px;width:100%;padding:14px;background:#6366f1;color:white;border:none;border-radius:9999px;font-weight:700;">SOLVE</button>
+</div>
+
+<div id="wordResultBox" class="section" style="display:none;">
+<div class="result" id="wordResult"></div>
+<div style="font-size:13px; color:#a1a1aa; margin-top:8px;" id="wordExplanation"></div>
+<div style="font-size:12px; color:#71717a; margin-top:6px;" id="wordOriginal"></div>
+
+<button onclick="searchWeb()" style="margin-top:12px; background:#3b82f6; color:white; border:none; padding:12px 20px; border-radius:9999px; font-weight:600; width:100%;">
+🔍 Search Google for answer
+</button>
+</div>
+
+<div class="section">
+<p style="margin:0 0 8px 0; font-weight:600;">Examples:</p>
+<div class="trick" onclick="useExample(this)">What is fifteen plus twenty seven?</div>
+<div class="trick" onclick="useExample(this)">There were 10 birds on a tree. Three fell and three died. How many are left?</div>
+</div>
+</div>
+
+<div class="section">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+<span style="font-weight:600;">History</span>
+<button onclick="clearHistory()" style="background:none;border:none;color:#71717a;font-size:13px;">Clear</button>
+</div>
+<div id="historyList" class="history"></div>
+</div>
+
+<script>
+let displayValue = '0';
+let firstOperand = null;
+let operator = '';
+let waitingForSecond = false;
+let calcHistory = [];
+let lastQuestion = '';
+
+const display = document.getElementById('display');
+
+function updateDisplay() { display.textContent = displayValue; }
+
+function appendDigit(d) {
+if (waitingForSecond) { displayValue = d; waitingForSecond = false; }
+else { displayValue = displayValue === '0' ? d : displayValue + d; }
+updateDisplay();
+}
+
+function appendDecimal() {
+if (waitingForSecond) { displayValue = '0.'; waitingForSecond = false; }
+else if (!displayValue.includes('.')) displayValue += '.';
+updateDisplay();
+}
+
+function setOperator(op) {
+const val = parseFloat(displayValue);
+if (operator && !waitingForSecond) calculateResult(true);
+else firstOperand = val;
+operator = op; waitingForSecond = true;
+}
+
+function calculateResult(chain = false) {
+if (!operator || waitingForSecond) return;
+const second = parseFloat(displayValue);
+let result = 0;
+
+if (operator === '+') result = firstOperand + second;
+if (operator === '-') result = firstOperand - second;
+if (operator === '*') result = firstOperand * second;
+if (operator === '/') result = second === 0 ? 'Error' : firstOperand / second;
+if (operator === '**') result = Math.pow(firstOperand, second);
+
+displayValue = result === 'Error' ? 'Error' : parseFloat(result.toFixed(8)).toString();
+updateDisplay();
+addToHistory(`${firstOperand} ${operator} ${second} = ${displayValue}`);
+firstOperand = result === 'Error' ? 0 : result;
+operator = '';
+waitingForSecond = true;
+}
+
+function applyImmediate(type) {
+let val = parseFloat(displayValue);
+let res = type === 'sqrt' ? Math.sqrt(val) : val * val;
+displayValue = parseFloat(res.toFixed(8)).toString();
+updateDisplay();
+addToHistory(type === 'sqrt' ? `√${val}` : `${val}²`);
+waitingForSecond = true;
+}
+
+function toggleSign() {
+if (displayValue !== '0' && displayValue !== 'Error') {
+displayValue = (parseFloat(displayValue) * -1).toString();
+updateDisplay();
+}
+}
+
+function percent() {
+if (displayValue !== '0' && displayValue !== 'Error') {
+displayValue = (parseFloat(displayValue) / 100).toString();
+updateDisplay();
+}
+}
+
+function clearAll() {
+displayValue = '0'; firstOperand = null; operator = ''; waitingForSecond = false; updateDisplay();
+}
+
+// Keyboard Support (including Backspace)
+document.addEventListener('keydown', function(e) {
+if (document.getElementById('standard').style.display === 'none') return;
+
+if (e.key >= '0' && e.key <= '9') {
+appendDigit(e.key);
+}
+else if (e.key === '.') {
+appendDecimal();
+}
+else if (e.key === '+') {
+setOperator('+');
+}
+else if (e.key === '-') {
+setOperator('-');
+}
+else if (e.key === '*') {
+setOperator('*');
+}
+else if (e.key === '/') {
+e.preventDefault();
+setOperator('/');
+}
+else if (e.key === 'Enter' || e.key === '=') {
+e.preventDefault();
+calculateResult();
+}
+else if (e.key === 'Escape') {
+clearAll();
+}
+else if (e.key === 'Backspace') {
+e.preventDefault();
+if (displayValue.length > 1) {
+displayValue = displayValue.slice(0, -1);
+} else {
+displayValue = '0';
+}
+updateDisplay();
+}
+else if (e.key.toLowerCase() === 's') {
+applyImmediate('sqrt');
+}
+});
+
+function solveWordProblem() {
+const input = document.getElementById('wordInput').value.trim();
+if (!input) return;
+
+lastQuestion = input;
+const box = document.getElementById('wordResultBox');
+const resEl = document.getElementById('wordResult');
+const expEl = document.getElementById('wordExplanation');
+const origEl = document.getElementById('wordOriginal');
+
+const mathWords = ['plus', 'add', 'minus', 'subtract', 'times', 'multiply', 'divided', 'divide', 'percent', 'square root', 'power', 'squared'];
+let hasMath = false;
+
+for (let word of mathWords) {
+if (input.toLowerCase().includes(word)) hasMath = true;
+}
+
+if (!hasMath && input.length > 25) {
+resEl.textContent = "This looks like a trick question!";
+expEl.textContent = "Click the button below to search for the answer.";
+origEl.textContent = "Original: " + lastQuestion;
+box.style.display = 'block';
+addToHistory("Trick question detected");
+return;
+}
+
+let text = input.toLowerCase();
+const numWords = {zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,fifteen:15,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,hundred:100};
+
+for (let w in numWords) text = text.replace(new RegExp('\\b'+w+'\\b','g'), numWords[w]);
+
+text = text.replace(/\b(plus|add)\b/g,' + ').replace(/\b(minus|subtract)\b/g,' - ')
+.replace(/\b(times|multiply)\b/g,' * ').replace(/\b(divided by)\b/g,' / ')
+.replace(/\b(to the power of)\b/g,' ** ').replace(/\bsquare root of\b/g,'Math.sqrt(')
+.replace(/(\d+)\s*percent\s*of\s*(\d+)/g,'($1/100*$2)')
+.replace(/\b(and|to|of|by|the|a|is|are)\b/g,' ');
+
+text = text.replace(/Math\.sqrt/g,'__SQRT__').replace(/[a-z_]+/g,'').replace(/__SQRT__/g,'Math.sqrt').replace(/\s+/g,' ').trim();
+
+try {
+let res = eval(text);
+if (isNaN(res) || !isFinite(res)) throw new Error();
+resEl.textContent = res;
+expEl.textContent = "";
+origEl.textContent = "Original: " + lastQuestion;
+box.style.display = 'block';
+addToHistory("Solved → " + res);
+} catch {
+resEl.textContent = "Couldn't solve it.";
+expEl.textContent = "It might be a trick question. Use the search button.";
+origEl.textContent = "Original: " + lastQuestion;
+box.style.display = 'block';
+}
+}
+
+function useExample(el) {
+document.getElementById('wordInput').value = el.textContent;
+solveWordProblem();
+}
+
+function searchWeb() {
+if (!lastQuestion) {
+alert("Please solve a question first.");
+return;
+}
+const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(lastQuestion)}`;
+window.open(searchUrl, '_blank');
+}
+
+function addToHistory(text) {
+calcHistory.unshift(text);
+if (calcHistory.length > 10) calcHistory.pop();
+renderHistory();
+}
+
+function renderHistory() {
+const el = document.getElementById('historyList');
+el.innerHTML = calcHistory.length === 0
+? '<div style="color:#71717a;">No history yet</div>'
+: calcHistory.map(h => `<div style="padding:3px 0;border-bottom:1px solid #3f3e3a;">${h}</div>`).join('');
+}
+
+function clearHistory() {
+calcHistory = [];
+renderHistory();
+}
+
+function switchTab(tab) {
+document.getElementById('standard').style.display = tab === 0 ? 'block' : 'none';
+document.getElementById('word').style.display = tab === 1 ? 'block' : 'none';
+document.getElementById('tab0').classList.toggle('active', tab === 0);
+document.getElementById('tab1').classList.toggle('active', tab === 1);
+}
+
+function init() {
+updateDisplay();
+renderHistory();
+switchTab(0);
+}
+
+window.onload = init;
+</script>
+</body>
+</html>
